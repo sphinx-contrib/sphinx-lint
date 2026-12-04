@@ -58,7 +58,7 @@ def parse_args(argv=None):
                     raise argparse.ArgumentError(
                         self,
                         f"Unsupported sort field: {field_name}, "
-                        f"supported values are {SortField.as_supported_options()}"
+                        f"supported values are {SortField.as_supported_options()}",
                     ) from None
             setattr(namespace, self.dest, sort_fields)
 
