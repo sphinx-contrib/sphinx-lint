@@ -55,7 +55,8 @@ def parse_args(argv=None):
                 try:
                     sort_fields.append(SortField[field_name.upper()])
                 except KeyError:
-                    raise ValueError(
+                    raise argparse.ArgumentError(
+                        self,
                         f"Unsupported sort field: {field_name}, "
                         f"supported values are {SortField.as_supported_options()}"
                     ) from None
@@ -63,7 +64,13 @@ def parse_args(argv=None):
 
     class StoreNumJobsAction(argparse.Action):
         def __call__(self, parser, namespace, values, option_string=None):
-            setattr(namespace, self.dest, self.job_count(values))
+            try:
+                jobs = self.job_count(values)
+            except ValueError:
+                raise argparse.ArgumentError(
+                    self, "expected an integer or 'auto'"
+                ) from None
+            setattr(namespace, self.dest, jobs)
 
         @staticmethod
         def job_count(values):
