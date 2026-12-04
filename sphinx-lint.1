@@ -1,7 +1,7 @@
 .\"                                      Hey, EMACS: -*- nroff -*-
 .\" (C) Copyright 2025 Julien Palard <julien@palard.fr>
 .\"
-.TH sphinx-lint 1 "July 3 2026"
+.TH sphinx-lint 1 "December 4 2026"
 .\" Please adjust this date whenever revising the manpage.
 .\"
 .\" Some roff macros, for reference:
@@ -26,7 +26,8 @@ sphinx-lint \- proofreads \fB.rst\fP files
 and \fB.py\fP files.
 .PP
 If no paths are given, \fBsphinx-lint\fP searches files starting from the
-current working directory.
+current working directory. Recursive searches skip hidden subdirectories.
+To check a hidden directory, pass its path explicitly.
 .SH OPTIONS
 These programs follow the usual GNU command line syntax, with long
 options starting with two dashes ('\-').

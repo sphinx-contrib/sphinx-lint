@@ -162,6 +162,7 @@ def walk(path, ignore_list):
         if any(ignore in root for ignore in ignore_list):
             del dirs[:]
             continue
+        dirs[:] = [name for name in dirs if not name.startswith(".")]
         for file in files:
             file = os.path.join(root, file)
             # ignore files in ignore list
