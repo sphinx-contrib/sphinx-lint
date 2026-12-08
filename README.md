@@ -99,25 +99,18 @@ To avoid false positives, some rules are skipped if we're in a table.
 
 ### Running the tests
 
-From the repository root, create a virtual environment with Python 3.11 or later:
+From the repository root, run the test suite with [tox](https://tox.wiki/en/stable/installation.html).
+Tox creates a virtual environment and installs Sphinx Lint with its test dependencies:
 
 ```sh
-python -m venv .venv
+tox -e py
 ```
 
-Activate it with `source .venv/bin/activate` (or `.\.venv\Scripts\Activate.ps1`
-in PowerShell), then install Sphinx Lint with its test dependencies and run the suite:
+To run one test function, pass its pytest node ID after `--`. For example, this
+runs the checks for fixtures that should produce diagnostics:
 
 ```sh
-python -m pip install -e ".[tests]"
-python -m pytest
-```
-
-To run one test function, pass its pytest node ID. For example, this runs the
-checks for fixtures that should produce diagnostics:
-
-```sh
-python -m pytest tests/test_sphinxlint.py::test_sphinxlint_shall_not_pass
+tox -e py -- tests/test_sphinxlint.py::test_sphinxlint_shall_not_pass
 ```
 
 ### Adding a checker fixture
@@ -127,8 +120,13 @@ or in `tests/fixtures/xfail/` if a checker should flag it. The tests pick up
 new files in both directories automatically and enable all checkers.
 
 For an `xfail` fixture, include one `.. expect: ` comment per expected diagnostic.
-For example, run `sphinx-lint --enable all tests/fixtures/xfail/dangling-hyphen.rst`
-and compare the output with the comment in that fixture:
+For example, run the checker against the dangling-hyphen fixture:
+
+```sh
+tox exec -e py -- sphinx-lint --enable all tests/fixtures/xfail/dangling-hyphen.rst
+```
+
+Compare the output with the comment in that fixture:
 
 ```rst
 .. expect: Line ends with dangling hyphen (dangling-hyphen)
@@ -136,7 +134,7 @@ and compare the output with the comment in that fixture:
 
 After the local tests pass, you can check for false positives in other projects'
 documentation. Run `sh download-more-tests.sh` to fetch the optional fixtures,
-then `python -m pytest tests/test_xpass_friends.py` to lint them.
+then `tox -e py -- tests/test_xpass_friends.py` to lint them.
 
 ### Checking reStructuredText syntax
 
