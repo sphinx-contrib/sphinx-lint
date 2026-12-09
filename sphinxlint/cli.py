@@ -89,25 +89,25 @@ def parse_args(argv=None):
         "--disable",
         action=DisableAction,
         help="comma-separated list of checks to disable. "
-        'Give "all" to disable them all. '
+        "Give `all` to disable them all. "
         "Can be used in conjunction with --enable (it's evaluated left-to-right). "
-        '"--disable all --enable trailing-whitespace" can be used to enable a '
+        "`--disable all --enable trailing-whitespace` can be used to enable a "
         "single check.",
     )
     parser.add_argument(
         "-e",
         "--enable",
         action=EnableAction,
-        help='comma-separated list of checks to enable. Give "all" to enable them all. '
-        "Can be used in conjunction with --disable (it's evaluated left-to-right). "
-        '"--enable all --disable trailing-whitespace" can be used to enable '
+        help="comma-separated list of checks to enable. Give `all` to enable them all. "
+        "Can be used in conjunction with `--disable` (it's evaluated left-to-right). "
+        "`--enable all --disable trailing-whitespace` can be used to enable "
         "all but one check.",
     )
     parser.add_argument(
         "--list",
         action="store_true",
         help="List available checkers, showing which are enabled, and exit. "
-        "Can be used to see how a given set of --enable and --disable options "
+        "Can be used to see how a given set of `--enable` and `--disable` options "
         "changes the selected checkers.",
     )
     parser.add_argument(
@@ -121,15 +121,15 @@ def parse_args(argv=None):
         "--sort-by",
         action=StoreSortFieldAction,
         help="comma-separated list of fields used to sort errors by. Available "
-        f"fields are: {SortField.as_supported_options()}",
+        f"fields are: `{SortField.as_supported_options()}`",
     )
     parser.add_argument(
         "-j",
         "--jobs",
         metavar="N",
         action=StoreNumJobsAction,
-        help="Run in parallel with N processes. Defaults to 'auto', "
-        "which sets N to the number of logical CPUs. "
+        help="Run in parallel with `N` processes. Defaults to `auto`, "
+        "which sets `N` to the number of logical CPUs. "
         "Values <= 1 are all considered 1.",
         default=StoreNumJobsAction.job_count("auto"),
     )
