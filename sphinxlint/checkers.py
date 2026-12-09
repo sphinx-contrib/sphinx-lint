@@ -175,9 +175,7 @@ def check_directive_with_three_dots(file, lines, options=None):
     Good:  .. versionchanged:: 3.6
     """
     for lno, line in enumerate(lines, start=1):
-        if "... " not in line:
-            continue
-        if rst.THREE_DOT_DIRECTIVE_RE.search(line):
+        if "... " in line and rst.THREE_DOT_DIRECTIVE_RE.search(line):
             yield lno, "directive should start with two dots, not three."
 
 
@@ -189,9 +187,7 @@ def check_directive_missing_colons(file, lines, options=None):
     Good: .. versionchanged:: 3.6
     """
     for lno, line in enumerate(lines, start=1):
-        if ".. " not in line:
-            continue
-        if rst.SEEMS_DIRECTIVE_RE.search(line):
+        if ".. " in line and rst.SEEMS_DIRECTIVE_RE.search(line):
             yield lno, "comment seems to be intended as a directive"
 
 

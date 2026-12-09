@@ -44,9 +44,9 @@ def _clean_heuristic(paragraph, regex, needle):
 
 @per_file_cache
 def inline_literal_spans(paragraph):
-    """Find the well formed inline literals of an escape2null-ed paragraph.
+    """Find the well-formed inline literals of an `escape2null`-ed paragraph.
 
-    Returns the (start, end) spans to remove one after the other, most
+    Returns the `(start, end)` spans to remove one after the other, most
     "credible" first: each span applies to the paragraph with the
     previous spans already removed.
     """
