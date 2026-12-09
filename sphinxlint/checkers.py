@@ -1,4 +1,5 @@
 import os
+import re as stdlib_re
 
 import regex as re
 
@@ -573,3 +574,215 @@ def check_exclamation_and_tilde(file, lines, options):
                 lno,
                 f"Found a role with both `!` and `~` in {match.group(0).strip()!r}.",
             )
+
+
+_QUOTE_PAIRS = frozenset((pair[0], pair[1]) for pair in rst.QUOTE_PAIRS) | frozenset(
+    (opener, closer)
+    for opener, closer in zip(rst.OPENERS, rst.CLOSERS)
+    if opener != "\\"
+)
+
+_INLINE_START_CHAR_MATCH = stdlib_re.compile(
+    rf"[\s{rst.OPENERS}{rst.DELIMITERS}]"
+).match
+_ROLE_PREFIX_SEARCH = stdlib_re.compile(rf":{rst.SIMPLENAME}:$").search
+_INLINE_START_TOKEN_RE = stdlib_re.compile(
+    r"(\*\*|\*(?!\*)|``|_`|\|(?!\|)|`(?!`))(?!\s)"
+)
+_INLINE_END_SUFFIX = (
+    rf"(?:$|(?=\s|[\x00{rst.CLOSING_DELIMITERS}{rst.DELIMITERS}{rst.CLOSERS}]))"
+)
+_INLINE_END_PATTERNS = {
+    "**": stdlib_re.compile(r"(?<![\s\x00])\*\*" + _INLINE_END_SUFFIX),
+    "*": stdlib_re.compile(r"(?<![\s\x00])\*" + _INLINE_END_SUFFIX),
+    "``": stdlib_re.compile(r"(?<!\s)``" + _INLINE_END_SUFFIX),
+    "_`": stdlib_re.compile(r"(?<![\s\x00])`" + _INLINE_END_SUFFIX),
+    "|": stdlib_re.compile(r"(?<![\s\x00])\|_{0,2}" + _INLINE_END_SUFFIX),
+    "`": stdlib_re.compile(
+        rf"(?<!(?<!\x00)[\s\x00])`(?::{rst.SIMPLENAME}:)?(?:__?)?" + _INLINE_END_SUFFIX
+    ),
+}
+_INNER_LITERAL_START_CHAR_MATCH = stdlib_re.compile(
+    rf"[\s{rst.OPENERS}{rst.DELIMITERS}*]"
+).match
+_INNER_LITERAL_START_TOKEN_RE = stdlib_re.compile(r"``(?!\s)")
+_INNER_LITERAL_END_RE = stdlib_re.compile(
+    r"(?<![\s\x00])``"
+    rf"(?:$|(?=\s|[\x00{rst.CLOSING_DELIMITERS}{rst.DELIMITERS}{rst.CLOSERS}*]))"
+)
+
+_ASTERISK_ADORNMENT_RE = stdlib_re.compile(r"^\*{3,}\s*$")
+_DIRECTIVE_START_RE = stdlib_re.compile(r"^\s*\.\. [\w:.-]+::")
+_BULLET_START_RE = stdlib_re.compile(r"^(?P<indent> *)(?P<bullet>[*+-]) ")
+_FIELD_START_RE = stdlib_re.compile(
+    r"^(?P<indent> *):(?P<name>(?:\\:|[^:\s])(?:\\:|[^:\n])*):(?=\s|$)"
+)
+
+
+def _is_quoted_start(text, start, end, pos):
+    """Return True if an inline markup start-string is enclosed in matching quotes."""
+    if start == pos:
+        return False
+    if end >= len(text):
+        return True
+    return (text[start - 1], text[end]) in _QUOTE_PAIRS
+
+
+def _iter_paragraph_blocks(paragraph_lno, paragraph):
+    """Split a paragraph into sub-blocks that Docutils parses independently."""
+    raw_lines = paragraph.splitlines(keepends=True)
+    if len(raw_lines) == 1:
+        line = raw_lines[0]
+        field_match = _FIELD_START_RE.match(line)
+        if field_match:
+            yield paragraph_lno, field_match.group("name")
+            yield paragraph_lno, line[field_match.end() :]
+        else:
+            yield paragraph_lno, paragraph
+        return
+
+    segments = []
+    seg_lno = paragraph_lno
+    seg_lines = []
+    for offset, line in enumerate(raw_lines):
+        if _ASTERISK_ADORNMENT_RE.match(line):
+            if seg_lines:
+                segments.append((seg_lno, seg_lines))
+                seg_lines = []
+        else:
+            if not seg_lines:
+                seg_lno = paragraph_lno + offset
+            seg_lines.append(line)
+    if seg_lines:
+        segments.append((seg_lno, seg_lines))
+
+    for seg_lno, seg_lines in segments:
+        first_line = seg_lines[0]
+        field_match = _FIELD_START_RE.match(first_line)
+        if field_match:
+            indent = field_match.group("indent")
+            item_lno = seg_lno
+            body_lines = [first_line[field_match.end() :]]
+            yield seg_lno, field_match.group("name")
+            for offset, line in enumerate(seg_lines[1:], start=1):
+                next_field = _FIELD_START_RE.match(line)
+                if next_field and next_field.group("indent") == indent:
+                    yield item_lno, "".join(body_lines)
+                    item_lno = seg_lno + offset
+                    yield item_lno, next_field.group("name")
+                    body_lines = [line[next_field.end() :]]
+                else:
+                    body_lines.append(line)
+            yield item_lno, "".join(body_lines)
+            continue
+
+        bullet_match = _BULLET_START_RE.match(first_line)
+        bullet_prefix = (
+            bullet_match.group("indent") + bullet_match.group("bullet") + " "
+            if bullet_match
+            else None
+        )
+        block_lno = seg_lno
+        block_lines = [first_line]
+        for offset, line in enumerate(seg_lines[1:], start=1):
+            if (bullet_prefix and line.startswith(bullet_prefix)) or (
+                _DIRECTIVE_START_RE.match(line)
+            ):
+                yield block_lno, "".join(block_lines)
+                block_lno = seg_lno + offset
+                block_lines = [line]
+            else:
+                block_lines.append(line)
+        yield block_lno, "".join(block_lines)
+
+
+def _iter_inner_literals(body):
+    """Yield (start, end) offsets of double-backtick inline literals inside body."""
+    pos = 0
+    search_pos = 0
+    while True:
+        start_match = _INNER_LITERAL_START_TOKEN_RE.search(body, search_pos)
+        if start_match is None:
+            return
+        start = start_match.start()
+        matchend = start_match.end()
+        if start > pos and not _INNER_LITERAL_START_CHAR_MATCH(body[start - 1]):
+            search_pos = matchend
+            continue
+        if _is_quoted_start(body, start, matchend, pos):
+            pos = search_pos = matchend
+            continue
+        end_match = _INNER_LITERAL_END_RE.search(body, matchend)
+        if end_match and end_match.start() > matchend:
+            yield start, end_match.end()
+            pos = search_pos = end_match.end()
+        else:
+            pos = search_pos = matchend
+
+
+def _iter_literals_inside_emphasis(text):
+    """Yield (offset, literal_text) for inline literals inside *...* or **...**."""
+    escaped = escape2null(text)
+    pos = 0
+    search_pos = 0
+    while True:
+        match = _INLINE_START_TOKEN_RE.search(escaped, search_pos)
+        if match is None:
+            return
+        token = match.group(1)
+        start = match.start()
+        matchend = match.end()
+        is_role = False
+        if token == "`" and start > pos and escaped[start - 1] == ":":
+            role_match = _ROLE_PREFIX_SEARCH(escaped, pos, start)
+            if role_match is not None and (
+                role_match.start() == pos
+                or _INLINE_START_CHAR_MATCH(escaped[role_match.start() - 1])
+            ):
+                is_role = True
+        if (
+            not is_role
+            and start > pos
+            and not _INLINE_START_CHAR_MATCH(escaped[start - 1])
+        ):
+            search_pos = matchend
+            continue
+        if not is_role and _is_quoted_start(escaped, start, matchend, pos):
+            pos = search_pos = matchend
+            continue
+        end_match = _INLINE_END_PATTERNS[token].search(escaped, matchend)
+        if end_match and end_match.start() > matchend:
+            if token in ("*", "**"):
+                body = escaped[matchend : end_match.start()]
+                if "``" in body:
+                    for lit_start, lit_end in _iter_inner_literals(body):
+                        abs_start = matchend + lit_start
+                        abs_end = matchend + lit_end
+                        yield abs_start, text[abs_start:abs_end]
+            pos = search_pos = end_match.end()
+        else:
+            pos = search_pos = matchend
+
+
+@checker(".rst", ".po")
+def check_literal_inside_emphasis(file, lines, options=None):
+    """Search for inline literals inside emphasis.
+
+    Bad:  **``event_id`` deduplication**
+    Bad:  *``event_id`` deduplication*
+    Good: ``event_id`` deduplication
+    """
+    for paragraph_lno, paragraph in paragraphs(lines):
+        if "*" not in paragraph or "``" not in paragraph:
+            continue
+        if paragraph.count("|") > 4:
+            continue  # we don't handle tables yet.
+        for block_lno, block in _iter_paragraph_blocks(paragraph_lno, paragraph):
+            if "*" not in block or "``" not in block:
+                continue
+            for offset, literal in _iter_literals_inside_emphasis(block):
+                error_offset = block[:offset].count("\n")
+                yield (
+                    block_lno + error_offset,
+                    f"inline literal inside emphasis: {literal!r}",
+                )
