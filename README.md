@@ -97,6 +97,47 @@ To avoid false positives, some rules are skipped if we're in a table.
 
 ## Contributing
 
+### Running the tests
+
+From the repository root, run the test suite with [tox](https://tox.wiki/en/stable/installation.html).
+Tox creates a virtual environment and installs Sphinx Lint with its test dependencies:
+
+```sh
+tox -e py
+```
+
+To run one test function, pass its pytest node ID after `--`. For example, this
+runs the checks for fixtures that should produce diagnostics:
+
+```sh
+tox -e py -- tests/test_sphinxlint.py::test_sphinxlint_shall_not_pass
+```
+
+### Adding a checker fixture
+
+Put a small example in `tests/fixtures/xpass/` if all checkers should accept it,
+or in `tests/fixtures/xfail/` if a checker should flag it. The tests pick up
+new files in both directories automatically and enable all checkers.
+
+For an `xfail` fixture, include one `.. expect: ` comment per expected diagnostic.
+For example, run the checker against the dangling-hyphen fixture:
+
+```sh
+tox exec -e py -- sphinx-lint --enable all tests/fixtures/xfail/dangling-hyphen.rst
+```
+
+Compare the output with the comment in that fixture:
+
+```rst
+.. expect: Line ends with dangling hyphen (dangling-hyphen)
+```
+
+After the local tests pass, you can check for false positives in other projects'
+documentation. Run `sh download-more-tests.sh` to fetch the optional fixtures,
+then `tox -e py -- tests/test_xpass_friends.py` to lint them.
+
+### Checking reStructuredText syntax
+
 A quick way to test if some syntax is valid from a pure
 reStructuredText point of view, one case use `docutils`'s `pseudoxml`
 writer, like:
