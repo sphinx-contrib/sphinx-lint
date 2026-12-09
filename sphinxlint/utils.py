@@ -162,7 +162,7 @@ def is_multiline_non_rst_block(line):
 _ZERO_OR_MORE_SPACES_RE = re.compile(" *")
 
 
-def hide_non_rst_blocks(lines, hidden_block_cb=None):
+def hide_non_rst_blocks(lines, hidden_block_cb=None, *, keep_comment_headers=False):
     """Filters out literal, comments, code blocks, ...
 
     The filter actually replace "removed" lines by empty lines, so the
@@ -187,7 +187,11 @@ def hide_non_rst_blocks(lines, hidden_block_cb=None):
             in_literal = len(_ZERO_OR_MORE_SPACES_RE.match(line)[0])
             block_line_start = lineno
             assert not excluded_lines
-            if type_of_explicit_markup(line) == "comment" and _COMMENT_RE.search(line):
+            if (
+                not keep_comment_headers
+                and type_of_explicit_markup(line) == "comment"
+                and _COMMENT_RE.search(line)
+            ):
                 line = "\n"
         output.append(line)
     if excluded_lines and hidden_block_cb:
