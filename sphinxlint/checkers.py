@@ -409,7 +409,7 @@ def check_hyperlink_reference_missing_backtick(file, lines, options=None):
         if paragraph.count("|") > 4:
             continue  # we don't handle tables yet.
         paragraph = clean_paragraph(paragraph)
-        if "<" not in paragraph:
+        if ">`_" not in paragraph:
             continue
         paragraph = rst.INTERPRETED_TEXT_RE.sub("", paragraph)
         for hyperlink_reference in _HYPERLINK_REFERENCE_RE.finditer(paragraph):
