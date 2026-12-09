@@ -174,7 +174,7 @@ def check_directive_missing_colons(file, lines, options=None):
     # but ignore lookalikes inside comments, literal blocks, and code examples.
     visible = None
     for lno, line in enumerate(lines, start=1):
-        if rst.SEEMS_DIRECTIVE_RE.match(line):
+        if ".. " in line and rst.SEEMS_DIRECTIVE_RE.match(line):
             if visible is None:
                 visible = hide_non_rst_blocks(lines, keep_comment_headers=True)
             if visible[lno - 1].strip():
