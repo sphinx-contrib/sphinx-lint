@@ -235,7 +235,10 @@ BACKTICK_IN_FRONT_OF_ROLE_RE = re.compile(
 # Require a colon: e.g. ".. include for modules on Windows" is an ordinary
 # comment, but ".. versionchanged: 3.6" is likely missing its second colon.
 # CPython NEWS entries also use ".. date:" for metadata, not a directive.
-SEEMS_DIRECTIVE_RE = re.compile(rf"^\s*\.\. (?!date:){ALL_DIRECTIVES}:(?=\s|$)")
+# Skip targets, uppercase comments and valid directives before matching names.
+SEEMS_DIRECTIVE_RE = re.compile(
+    rf"^\s*\.\. (?=[a-z])(?!date:|\S*::){ALL_DIRECTIVES}:(?=\s|$)"
+)
 
 # Find directive prefixed with three dots instead of two, like:
 # ... versionchanged:: 3.6

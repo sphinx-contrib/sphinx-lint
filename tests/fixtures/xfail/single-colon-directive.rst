@@ -5,4 +5,4 @@
 
    .. versionadded: 3.14
 
-.. c:function: void example(void)
+.. c:function: void example(ns::Type value)
