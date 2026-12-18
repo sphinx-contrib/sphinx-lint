@@ -64,13 +64,7 @@ def parse_args(argv=None):
 
     class StoreNumJobsAction(argparse.Action):
         def __call__(self, parser, namespace, values, option_string=None):
-            try:
-                jobs = self.job_count(values)
-            except ValueError:
-                raise argparse.ArgumentError(
-                    self, "expected an integer or 'auto'"
-                ) from None
-            setattr(namespace, self.dest, jobs)
+            setattr(namespace, self.dest, self.job_count(values))
 
         @staticmethod
         def job_count(values):
