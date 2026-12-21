@@ -55,9 +55,10 @@ def parse_args(argv=None):
                 try:
                     sort_fields.append(SortField[field_name.upper()])
                 except KeyError:
-                    raise ValueError(
+                    raise argparse.ArgumentError(
+                        self,
                         f"Unsupported sort field: {field_name}, "
-                        f"supported values are {SortField.as_supported_options()}"
+                        f"supported values are {SortField.as_supported_options()}",
                     ) from None
             setattr(namespace, self.dest, sort_fields)
 
