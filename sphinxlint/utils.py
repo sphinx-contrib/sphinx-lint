@@ -199,7 +199,7 @@ _ZERO_OR_MORE_SPACES_RE = re.compile(" *")
 
 
 @per_file_cache
-def _hide_non_rst_blocks(lines):
+def _hide_non_rst_blocks(lines, keep_comment_headers):
     """Return the filtered lines and the hidden blocks.
 
     The hidden blocks are (line number, block) pairs.
@@ -223,7 +223,11 @@ def _hide_non_rst_blocks(lines):
             in_literal = len(_ZERO_OR_MORE_SPACES_RE.match(line)[0])
             block_line_start = lineno
             assert not excluded_lines
-            if type_of_explicit_markup(line) == "comment" and _COMMENT_RE.search(line):
+            if (
+                not keep_comment_headers
+                and type_of_explicit_markup(line) == "comment"
+                and _COMMENT_RE.search(line)
+            ):
                 line = "\n"
         output.append(line)
     if excluded_lines:
@@ -231,13 +235,13 @@ def _hide_non_rst_blocks(lines):
     return tuple(output), tuple(hidden_blocks)
 
 
-def hide_non_rst_blocks(lines, hidden_block_cb=None):
+def hide_non_rst_blocks(lines, hidden_block_cb=None, *, keep_comment_headers=False):
     """Filters out literal, comments, code blocks, ...
 
     The filter actually replace "removed" lines by empty lines, so the
     line numbering still make sense.
     """
-    output, hidden_blocks = _hide_non_rst_blocks(tuple(lines))
+    output, hidden_blocks = _hide_non_rst_blocks(tuple(lines), keep_comment_headers)
     if hidden_block_cb:
         for block_line_start, block in hidden_blocks:
             hidden_block_cb(block_line_start, block)

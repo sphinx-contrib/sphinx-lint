@@ -179,16 +179,22 @@ def check_directive_with_three_dots(file, lines, options=None):
             yield lno, "directive should start with two dots, not three."
 
 
-@checker(".rst", ".po")
+@checker(".rst", ".po", rst_only=False)
 def check_directive_missing_colons(file, lines, options=None):
-    """Search for directive wrongly typed as comments.
+    """Search for a directive written with one colon instead of two.
 
-    Bad:  .. versionchanged 3.6.
+    Bad:  .. versionchanged: 3.6
     Good: .. versionchanged:: 3.6
     """
+    # A malformed directive is a comment to reST. Inspect its opening line,
+    # but ignore lookalikes inside comments, literal blocks, and code examples.
+    visible = None
     for lno, line in enumerate(lines, start=1):
-        if ".. " in line and rst.SEEMS_DIRECTIVE_RE.search(line):
-            yield lno, "comment seems to be intended as a directive"
+        if ".. " in line and rst.SEEMS_DIRECTIVE_RE.match(line):
+            if visible is None:
+                visible = hide_non_rst_blocks(lines, keep_comment_headers=True)
+            if visible[lno - 1].strip():
+                yield lno, "comment seems to be intended as a directive"
 
 
 # The difficulty here is that the following is valid:
