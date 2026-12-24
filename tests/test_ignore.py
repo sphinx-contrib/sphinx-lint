@@ -4,8 +4,6 @@ import pytest
 
 from sphinxlint.cli import main
 
-FIXTURE = "trailing whitespace here \n"
-
 
 @pytest.fixture
 def tree(tmp_path):
@@ -13,7 +11,7 @@ def tree(tmp_path):
     for name in ("ignored_dir1", "ignored_dir2"):
         sub = tmp_path / name
         sub.mkdir()
-        (sub / "faulty.rst").write_text(FIXTURE, encoding="UTF-8")
+        (sub / "faulty.rst").write_text("trailing whitespace here \n", encoding="UTF-8")
     return tmp_path
 
 
