@@ -78,8 +78,8 @@ Run `sphinx-lint --list` to see every available check and whether it is enabled.
 
 ## Known issues
 
-Currently Sphinx Lint can't work with tables, there's no understanding
-of how `linesplit` works in tables, like:
+Grid tables have partial support. In the example below, the `:meth:` role
+wraps onto a second line in the first cell.
 
 ```rst
    +-----------------------------------------+-----------------------------+---------------+
@@ -90,9 +90,11 @@ of how `linesplit` works in tables, like:
    +-----------------------------------------+-----------------------------+---------------+
 ```
 
-as Sphinx Lint works line by line it will inevitably think the `:meth:` role is not closed properly.
-
-To avoid false positives, some rules are skipped if we're in a table.
+Sphinx Lint reads wrapped lines in each cell together when checking the
+spacing around roles and inline literals or looking for double backticks
+on roles. These checks skip rows where a pipe in the text or a merged cell
+makes the column boundaries ambiguous. Checks for missing or unbalanced
+backticks still skip grid tables.
 
 
 ## Contributing
