@@ -103,6 +103,15 @@ def test_filter_out_literal():
     )
 
 
+def test_escaped_literal_marker():
+    indented = "    :func:``print``\n"
+    for count in range(5):
+        marker = "Example" + "\\" * count + "::\n"
+        # An escaped colon leaves a block quote, whose markup is still active.
+        expected = indented if count % 2 else "\n"
+        assert hide_non_rst_blocks((marker, "\n", indented)) == (marker, "\n", expected)
+
+
 LITERAL_FUNNY_INDENT = r"""
 Hide non-RST Blocks
 ===================

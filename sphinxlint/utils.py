@@ -164,7 +164,10 @@ def _table_cells(lno, rows):
         # Skip ambiguous separators, e.g. a literal containing a pipe.
         if is_row and all(is_table_row(row, boundaries=boundaries) for row in block):
             for cell in zip(*(row.split("|")[1:-1] for row in block)):
-                yield lno, "\n".join(cell)
+                # Remove right padding but keep indentation for literal blocks.
+                lines = (line.rstrip() + "\n" for line in cell)
+                for start, paragraph in paragraphs(hide_non_rst_blocks(lines)):
+                    yield lno + start - 1, paragraph
         lno += len(block)
 
 
@@ -233,9 +236,10 @@ def is_multiline_non_rst_block(line):
         return True
     if _COMMENT_RE.search(line) and type_of_explicit_markup(line) == "comment":
         return True
-    if line.endswith("::\n"):  # It's a literal block
-        return True
-    return False
+    if line.endswith("\\::\n"):
+        # Only an odd number of backslashes escapes the first colon.
+        return not escape2null(line).endswith("\x00::\n")
+    return line.endswith("::\n")
 
 
 _ZERO_OR_MORE_SPACES_RE = re.compile(" *")
