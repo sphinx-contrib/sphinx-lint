@@ -33,6 +33,16 @@ sphinx-lint -i venv   # ignore a file/directory
 sphinx-lint -h        # for more options
 ```
 
+To ignore multiple paths, separate them with commas or repeat `--ignore`:
+
+```sh
+sphinx-lint --ignore _build,venv docs
+sphinx-lint --ignore _build --ignore venv docs
+```
+
+Each comma separates two entries, so a path containing a literal comma
+cannot be passed as a single ignore pattern.
+
 Sphinx Lint can also be used via [pre-commit](https://pre-commit.com).
 We recommend using a configuration like this:
 
