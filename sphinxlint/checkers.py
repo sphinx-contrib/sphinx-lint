@@ -68,6 +68,35 @@ def check_missing_backtick_after_role(file, lines, options=None):
             )
 
 
+# An escaped asterisk is part of the text, not a closing delimiter.
+_EMPHASIS_END_RE = re.compile(
+    rst.START_STRING_PREFIX
+    + r"(?P<stars>\*{1,2})(?!\s)(?:[^\*\x00]|\x00.)+(?<!\s)(?P=stars)\Z"
+)
+
+
+@checker(".rst", ".po")
+def check_missing_space_after_emphasis(file, lines, options=None):
+    r"""Search for emphasis immediately followed by an inline literal.
+
+    Bad:  *text*``value``
+    Good: *text*\ ``value``
+    """
+    for paragraph_lno, paragraph in paragraphs(lines):
+        if "*``" not in paragraph or paragraph.count("|") > 4:
+            continue
+        paragraph = escape2null(paragraph)
+        # Check only opening backticks: a literal may itself end in stars.
+        previous_end = 0
+        for literal in rst.INLINE_LITERAL_RE.finditer(paragraph):
+            if _EMPHASIS_END_RE.search(paragraph, previous_end, literal.start()):
+                yield (
+                    paragraph_lno + paragraph.count("\n", 0, literal.start()),
+                    "missing space between emphasis and inline literal",
+                )
+            previous_end = literal.end()
+
+
 _RST_ROLE_RE = re.compile("``.+?``(?!`).", flags=re.DOTALL)
 _END_STRING_SUFFIX_RE = re.compile(rst.END_STRING_SUFFIX)
 
