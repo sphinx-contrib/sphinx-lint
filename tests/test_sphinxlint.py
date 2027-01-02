@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from sphinxlint.cli import main
+from sphinxlint.cli import main, walk
 from sphinxlint.utils import paragraphs
 
 FIXTURE_DIR = Path(__file__).resolve().parent / "fixtures"
@@ -90,3 +90,17 @@ def test_line_no_in_error_msg(file, capsys):
     assert "paragraphs.rst:70: role use a single backtick" in err
     assert "paragraphs.rst:65: inline literal missing (escaped) space" in err
     assert has_errors
+
+
+def test_walk_skips_hidden_subdirectories(tmp_path):
+    intro = tmp_path / "docs" / "intro.rst"
+    generated = intro.parent / ".cache" / "generated.rst"
+    venv = tmp_path / ".venv"
+    dependency = venv / "lib" / "dependency.py"
+    for path in (intro, generated, dependency):
+        path.parent.mkdir(parents=True)
+        path.touch()
+
+    assert list(walk(str(tmp_path), [])) == [str(intro)]
+    assert list(walk(str(venv), [])) == [str(dependency)]
+    assert list(walk(str(generated), [])) == [str(generated)]
