@@ -50,6 +50,7 @@ Most checks are enabled by default. The following checks are available but disab
 
 | Check | Description |
 | --- | --- |
+| `bullet-list-blank-line` | Reports a possible missing blank line when two consecutive items with the same bullet and indentation follow plain text. |
 | `default-role` | Reports default roles, such as `` `print` ``, which many projects allow. |
 | `leaked-markup` | Checks built HTML files for leaked reStructuredText markup. |
 | `line-too-long` | Reports lines longer than 80 characters by default; use `--max-line-length` to change the limit. |

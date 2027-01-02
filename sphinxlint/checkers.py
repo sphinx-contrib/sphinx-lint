@@ -520,6 +520,49 @@ def check_leaked_markup(file, lines, options=None):
             yield lno + 1, f"possibly leaked markup: {line}"
 
 
+_bullet_item = re.compile(r"( *)([-+*•‣⁃]) +(?=\S)").match
+
+
+@checker(".rst", enabled=False)
+def check_bullet_list_blank_line(file, lines, options=None):
+    """Look for a pair of bullet items swallowed by the preceding paragraph."""
+    # Some directives, such as parsed-literal, allow inline markup but
+    # do not parse their content as lists.
+    directive_indent = None
+    for start, paragraph in paragraphs(lines):
+        text = paragraph.lstrip(" ")
+        indent = len(paragraph) - len(text)
+        if directive_indent is not None and indent > directive_indent:
+            continue
+        directive_indent = None
+        if text.startswith(".. "):
+            directive_indent = indent
+            continue
+        if text.startswith((">>>", "=", "+-")):  # doctests and tables
+            continue
+
+        rows = paragraph.splitlines()
+        for i in range(1, len(rows) - 1):
+            first = _bullet_item(rows[i])
+            if not first:
+                continue
+            second = _bullet_item(rows[i + 1])
+            if not second or first.groups() != second.groups():
+                continue
+
+            # Only after prose at the same indent, or a parent item's text.
+            previous = rows[i - 1]
+            prefix = first[1]
+            column = len(prefix)
+            if not previous[column : column + 1].isalnum():
+                continue
+            if not previous.startswith(prefix):
+                parent = _bullet_item(previous)
+                if not parent or parent.end() != column:
+                    continue
+            yield start + i, "Missing blank line before bullet list"
+
+
 @checker(".rst", ".po", enabled=False)
 def check_triple_backticks(file, lines, options=None):
     """Check for triple backticks, like ```Point``` (but it's a valid syntax).
