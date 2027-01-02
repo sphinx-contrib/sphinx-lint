@@ -1,6 +1,7 @@
 """Just a bunch of utility functions for sphinxlint."""
 
 from functools import lru_cache
+from itertools import groupby
 
 import regex as re
 from polib import pofile
@@ -143,6 +144,51 @@ def paragraphs(lines):
     return tuple(output)
 
 
+_GRID_BORDER_RE = re.compile(r"\+(?:-+\+)+")
+
+
+def is_table_row(line, *, boundaries=None):
+    """Recognize grid rows, using the border's column count when available."""
+    row = line.strip()
+    if not row.startswith("|") or not row.endswith("|"):
+        return False
+    count = row.count("|")
+    return count >= 4 if boundaries is None else count == boundaries
+
+
+def _table_cells(lno, rows):
+    """Keep wrapped text together without joining adjacent cells."""
+    boundaries = rows[0].count("+")
+    for is_row, group in groupby(rows, key=lambda row: row.lstrip().startswith("|")):
+        block = list(group)
+        # Skip ambiguous separators, e.g. a literal containing a pipe.
+        if is_row and all(is_table_row(row, boundaries=boundaries) for row in block):
+            for cell in zip(*(row.split("|")[1:-1] for row in block)):
+                # Remove right padding but keep indentation for literal blocks.
+                lines = (line.rstrip() + "\n" for line in cell)
+                for start, paragraph in paragraphs(hide_non_rst_blocks(lines)):
+                    yield lno + start - 1, paragraph
+        lno += len(block)
+
+
+@per_file_cache
+def paragraphs_or_cells(lines, *, skip_tables=False):
+    """Keep inline markup from matching across cell boundaries.
+
+    Checks for unmatched delimiters still need to skip tables.
+    """
+    output = []
+    for lno, paragraph in paragraphs(lines):
+        if "`" not in paragraph:
+            continue
+        rows = paragraph.splitlines() if "|" in paragraph else ()
+        if not rows or not _GRID_BORDER_RE.fullmatch(rows[0].strip()):
+            output.append((lno, paragraph))
+        elif not skip_tables:
+            output.extend(_table_cells(lno, rows))
+    return tuple(output)
+
+
 def looks_like_glued(match):
     """Tell appart glued tags and tags with a missing colon.
 
@@ -190,9 +236,10 @@ def is_multiline_non_rst_block(line):
         return True
     if _COMMENT_RE.search(line) and type_of_explicit_markup(line) == "comment":
         return True
-    if line.endswith("::\n"):  # It's a literal block
-        return True
-    return False
+    if line.endswith("\\::\n"):
+        # Only an odd number of backslashes escapes the first colon.
+        return not escape2null(line).endswith("\x00::\n")
+    return line.endswith("::\n")
 
 
 _ZERO_OR_MORE_SPACES_RE = re.compile(" *")

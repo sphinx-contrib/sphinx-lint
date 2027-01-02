@@ -8,8 +8,9 @@ from sphinxlint.utils import (
     escape2null,
     hide_non_rst_blocks,
     inline_literal_spans,
+    is_table_row,
     looks_like_glued,
-    paragraphs,
+    paragraphs_or_cells,
 )
 
 all_checkers = {}
@@ -53,13 +54,11 @@ def check_missing_backtick_after_role(file, lines, options=None):
     Bad:  :fct:`foo
     Good: :fct:`foo`
     """
-    for paragraph_lno, paragraph in paragraphs(lines):
+    for paragraph_lno, paragraph in paragraphs_or_cells(lines, skip_tables=True):
         # A match runs from a role's opening backtick to the end of the
         # paragraph, so that backtick is the last one in the paragraph.
         if not paragraph.rpartition("`")[0].endswith(":"):
             continue
-        if paragraph.count("|") > 4:
-            continue  # we don't handle tables yet.
         for error in rst.ROLE_MISSING_CLOSING_BACKTICK_RE.finditer(paragraph):
             error_offset = paragraph[: error.start()].count("\n")
             yield (
@@ -79,11 +78,9 @@ def check_missing_space_after_literal(file, lines, options=None):
     Bad:  ``items``s
     Good: ``items``\ s
     """
-    for paragraph_lno, paragraph in paragraphs(lines):
+    for paragraph_lno, paragraph in paragraphs_or_cells(lines):
         if "`" not in paragraph:
             continue
-        if paragraph.count("|") > 4:
-            continue  # we don't handle tables yet.
         paragraph = clean_paragraph(paragraph)
         if "``" not in paragraph:
             continue
@@ -107,11 +104,9 @@ def check_unbalanced_inline_literals_delimiters(file, lines, options=None):
     Bad:  ``hello`` world``
     Good: ``hello`` world
     """
-    for paragraph_lno, paragraph in paragraphs(lines):
+    for paragraph_lno, paragraph in paragraphs_or_cells(lines, skip_tables=True):
         if "`" not in paragraph:
             continue
-        if paragraph.count("|") > 4:
-            continue  # we don't handle tables yet.
         paragraph = clean_paragraph(paragraph)
         if "``" not in paragraph:
             continue
@@ -144,14 +139,8 @@ def check_default_role(file, lines, options=None):
         for match in rst.INTERPRETED_TEXT_RE.finditer(line):
             before_match = line[: match.start()]
             after_match = line[match.end() :]
-            stripped_line = line.strip()
-            if (
-                stripped_line.startswith("|")
-                and stripped_line.endswith("|")
-                and stripped_line.count("|") >= 4
-                and "|" in match.group(0)
-            ):
-                continue  # we don't handle tables yet.
+            if "|" in match[0] and is_table_row(line):
+                continue
             if _ends_with_role_tag(before_match):
                 # It's not a default role: it ends with a tag.
                 continue
@@ -213,11 +202,9 @@ def check_missing_space_after_role(file, lines, options=None):
     Bad:  :exc:`Exception`s.
     Good: :exc:`Exceptions`\ s
     """
-    for paragraph_lno, paragraph in paragraphs(lines):
+    for paragraph_lno, paragraph in paragraphs_or_cells(lines):
         if "`" not in paragraph:
             continue
-        if paragraph.count("|") > 4:
-            continue  # we don't handle tables yet.
         paragraph = clean_paragraph(paragraph)
         if ":`" not in paragraph:
             continue
@@ -319,11 +306,9 @@ def check_role_with_double_backticks(file, lines, options=None):
     So to properly detect this one we're searching for actual inline
     literals that have a role tag.
     """
-    for paragraph_lno, paragraph in paragraphs(lines):
+    for paragraph_lno, paragraph in paragraphs_or_cells(lines):
         if "``" not in paragraph:
             continue
-        if paragraph.count("|") > 4:
-            continue  # we don't handle tables yet.
         paragraph = escape2null(paragraph)
         for start, end in inline_literal_spans(paragraph):
             before = paragraph[:start]
@@ -358,11 +343,9 @@ def check_missing_space_before_role(file, lines, options=None):
     Bad:  the:fct:`sum`, issue:`123`, c:func:`foo`
     Good: the :fct:`sum`, :issue:`123`, :c:func:`foo`
     """
-    for paragraph_lno, paragraph in paragraphs(lines):
+    for paragraph_lno, paragraph in paragraphs_or_cells(lines):
         if "`" not in paragraph:
             continue
-        if paragraph.count("|") > 4:
-            continue  # we don't handle tables yet.
         paragraph = clean_paragraph(paragraph)
         if ":`" not in paragraph:
             continue
@@ -387,11 +370,9 @@ def check_missing_space_before_default_role(file, lines, options=None):
     Bad:  the`sum`
     Good: the `sum`
     """
-    for paragraph_lno, paragraph in paragraphs(lines):
+    for paragraph_lno, paragraph in paragraphs_or_cells(lines):
         if "`" not in paragraph:
             continue
-        if paragraph.count("|") > 4:
-            continue  # we don't handle tables yet.
         paragraph = clean_paragraph(paragraph)
         if "`" not in paragraph:
             continue
@@ -417,11 +398,9 @@ def check_hyperlink_reference_missing_backtick(file, lines, options=None):
     Bad:  Misc/NEWS <https://github.com/python/cpython/blob/v3.2.6/Misc/NEWS>`_
     Good: `Misc/NEWS <https://github.com/python/cpython/blob/v3.2.6/Misc/NEWS>`_
     """
-    for paragraph_lno, paragraph in paragraphs(lines):
+    for paragraph_lno, paragraph in paragraphs_or_cells(lines, skip_tables=True):
         if "`" not in paragraph:
             continue
-        if paragraph.count("|") > 4:
-            continue  # we don't handle tables yet.
         paragraph = clean_paragraph(paragraph)
         if ">`_" not in paragraph:
             continue
